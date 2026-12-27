@@ -1,0 +1,299 @@
+[27.12.2026 21:00] 마디: <!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Письмо для тебя ♥</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #030205;
+  color: #f4d9f5;
+  overflow: hidden;
+  font-family: monospace;
+}
+
+main {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 15px;
+}
+
+h1 {
+  font-size: 13px;
+  letter-spacing: 4px;
+  color: #e4b4e4;
+  margin-bottom: 25px;
+  text-shadow: 0 0 15px #d66ad1;
+}
+
+canvas {
+  width: min(96vw, 650px);
+  height: auto;
+  aspect-ratio: 1.55;
+  cursor: pointer;
+  filter: drop-shadow(0 0 13px #bd6bc5);
+}
+
+.hint {
+  margin-top: 15px;
+  color: #c79bc9;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+button {
+  margin-top: 22px;
+  padding: 12px 24px;
+  background: #211025;
+  border: 1px solid #bd83c2;
+  color: #f4d9f5;
+  font: 12px monospace;
+  cursor: pointer;
+}
+
+#letter {
+  position: fixed;
+  width: min(78vw, 340px);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -20%) scale(.7);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+  text-align: center;
+  padding: 22px;
+  background: #160c1c;
+  border: 1px solid #d49ad9;
+  box-shadow: 0 0 35px #b05ab8;
+  transition: opacity .8s, transform 1s;
+}
+
+#letter.visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+#letter h2 {
+  color: #edb9ed;
+  font-size: 16px;
+}
+
+#letter p {
+  font: 14px/1.8 Georgia, serif;
+  color: #f9e2f5;
+}
+</style>
+</head>
+
+<body>
+
+<main>
+  <h1>A LETTER FOR YOU ♥</h1>
+  <canvas id="art"></canvas>
+  <div class="hint" id="hint">CLICK TO OPEN</div>
+  <button id="reset">CLOSE LETTER ↻</button>
+</main>
+
+<div id="letter">
+  <h2>♥ Для тебя ♥</h2>
+  <p id="words"></p>
+</div>
+
+<script>
+const canvas = document.getElementById("art");
+const ctx = canvas.getContext("2d");
+
+const W = 620;
+const H = 400;
+
+canvas.width = W;
+canvas.height = H;
+
+const glyphs = "+/xox#*-=.:";
+let opened = false;
+let flap = 0;
+let lastTime = 0;
+let typing;
+let index = 0;
+
+const text =
+"До встречи с тобой я утопал в тоске, но огонь твой внутренний открыл мне второе дыхание. И сейчас всё, чего я хочу — быть с тобой. ♥";
+
+const particles = [];
+const stars = [];
+
+for (let i = 0; i < 110; i++) {
+  stars.push({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    size: Math.random() * 2,
+    phase: Math.random() * 6
+  });
+}
+
+for (let y = 65; y <= 335; y += 8) {
+  for (let x = 75; x <= 545; x += 8) {
+    particles.push({
+      x, y,
+      char: glyphs[Math.floor(Math.random() * glyphs.length)],
+      phase: Math.random() * 6.28
+    });
+  }
+}
+
+function line(x1, y1, x2, y2, step = 8) {
+  const length = Math.hypot(x2-x1, y2-y1);
+  const count = Math.max(2, Math.floor(length / step));
+
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    const x = x1 + (x2-x1) * t;
+    const y = y1 + (y2-y1) * t;
+
+    const char = glyphs[Math.floor(
+      (i * 7 + Math.floor(x+y)) % glyphs.length
+    )];
+
+    ctx.fillText(char, x, y);
+  }
+}
+
+function drawEnvelope(t) {
+  ctx.font = "11px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // Поверхность конверта
+  for (const p of particles) {
+    const shimmer = Math.sin(t*.002+p.phase)*.5+.5;
+
+    ctx.fillStyle =
+      rgba(205,155,218,${.45+shimmer*.4});
+    ctx.shadowColor = "#c17bcf";
+    ctx.shadowBlur = 5;
+
+    ctx.fillText(
+      p.char,
+      p.x + Math.sin(t*.001+p.phase)*.7,
+      p.y
+    );
+  }
+
+  // Рамка
+  ctx.fillStyle = "#f0b7ee";
+  ctx.shadowColor = "#e5a0ed";
+  ctx.shadowBlur = 12;
+
+  line(75,65,545,65);
+  line(75,65,75,335);
+  line(545,65,545,335);
+  line(75,335,545,335);
+
+  // Складки
+  ctx.fillStyle = "#e3a4e7";
+  line(75,335,310,190);
+  line(545,335,310,190);
+
+  // Движущийся клапан
+  const closedY = 245;
+  const openY = -115;
+  const apexY = closedY + (openY-closedY)*flap;
+
+  ctx.fillStyle = "#ffe0ff";
+  ctx.shadowColor = "#f0a4ff";
+  ctx.shadowBlur = 16;
+
+  line(75,65,310,apexY);
+  line(545,65,310,apexY);
+  line(75,65,545,65);
+
+  for (let i = 1; i < 24; i++) {
+[27.12.2026 21:00] 마디: const u = i / 24;
+    const x = 75 + 470*u;
+    const y = 65 + (apexY-65)*Math.min(u,1-u)*2;
+
+    if (i % 2 === 0) {
+      ctx.fillText("+",x,y);
+    }
+  }
+
+  ctx.shadowBlur = 0;
+}
+
+function drawStars(t) {
+  for (const s of stars) {
+    const a = .2 + .5*(Math.sin(t*.001+s.phase)+1)/2;
+    ctx.fillStyle = rgba(230,190,240,${a});
+    ctx.fillRect(s.x,s.y,s.size+1,s.size+1);
+  }
+}
+
+function animate(t) {
+  const dt = Math.min((t-lastTime)/1000 || 0,.05);
+  lastTime = t;
+
+  ctx.clearRect(0,0,W,H);
+  drawStars(t);
+
+  const target = opened ? 1 : 0;
+  flap += (target-flap)*Math.min(1,dt*2.8);
+
+  drawEnvelope(t);
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+
+const letter = document.getElementById("letter");
+const words = document.getElementById("words");
+const hint = document.getElementById("hint");
+
+function openLetter() {
+  if (opened) return;
+
+  opened = true;
+  hint.textContent = "LOVE IS IN THE AIR ♥";
+
+  setTimeout(() => {
+    letter.classList.add("visible");
+
+    clearInterval(typing);
+    index = 0;
+    words.textContent = "";
+
+    typing = setInterval(() => {
+      if (index < text.length) {
+        words.textContent += text[index];
+        index++;
+      } else {
+        clearInterval(typing);
+      }
+    },45);
+  },1000);
+}
+
+function closeLetter() {
+  opened = false;
+  clearInterval(typing);
+
+  letter.classList.remove("visible");
+  words.textContent = "";
+  hint.textContent = "CLICK TO OPEN";
+}
+
+canvas.addEventListener("click",openLetter);
+
+document.getElementById("reset")
+  .addEventListener("click",closeLetter);
+
+</script>
+</body>
+</html>
